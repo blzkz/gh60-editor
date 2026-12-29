@@ -1,0 +1,39 @@
+{
+  "name": "gh60-editor",
+  "productName": "Editor GH60",
+  "version": "1.0.0",
+  "description": "Editor de capas, teclas y macros para el teclado GH60 rev. C",
+  "license": "GPL-2.0-or-later",
+  "author": "Editor GH60",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/core.test.js",
+    "smoke": "electron . --smoke",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.gh60editor",
+    "files": ["desktop/**", "web/**", "LICENSE"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "artifactName": "gh60-editor-${version}-${arch}.${ext}",
+    "linux": {
+      "target": ["AppImage", "deb", "rpm", "pacman"],
+      "category": "Utility",
+      "executableName": "gh60-editor",
+      "icon": "build/icon.png"
+    },
+    "deb": { "fpm": ["setup/70-gh60-dfu.rules=/usr/lib/udev/rules.d/70-gh60-dfu.rules"] },
+    "rpm": { "fpm": ["setup/70-gh60-dfu.rules=/usr/lib/udev/rules.d/70-gh60-dfu.rules"] },
+    "pacman": { "fpm": ["setup/70-gh60-dfu.rules=/usr/lib/udev/rules.d/70-gh60-dfu.rules"] },
+    "win": { "target": ["nsis", "portable"], "icon": "build/icon.png" },
+    "nsis": { "oneClick": false, "artifactName": "gh60-editor-${version}-${arch}-instalador.${ext}" },
+    "portable": { "artifactName": "gh60-editor-${version}-${arch}-portable.${ext}" }
+  }
+}

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editor GH60</title>
+<meta name="description" content="Editor de capas, teclas y macros para el teclado GH60 rev. C. Graba el firmware desde el navegador.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Editor GH60</h1>
+  <span id="device" class="device" role="status"></span>
+  <span class="grow"></span>
+  <label>Letras <select id="legends"><option value="es">Español</option><option value="us">Inglés (US)</option></select></label>
+  <a id="get-app" hidden>Descargar la app</a>
+  <button id="undo" title="Ctrl+Z">Deshacer</button>
+  <button id="flash-open" class="primary">Grabar en el teclado</button>
+</header>
+<main>
+  <p id="notice" class="notice" hidden></p>
+  <nav id="layers" class="layers" role="tablist" aria-label="Capas"></nav>
+  <div class="layer-bar">
+    <label>Nombre de la capa <input id="layer-name" maxlength="40"></label>
+    <span id="layer-hint" class="muted"></span>
+    <span class="grow"></span>
+    <button id="clear-layer">Vaciar capa</button>
+  </div>
+  <div class="case"><div id="board" class="board"></div></div>
+  <ul id="warnings" class="warnings" aria-live="polite"></ul>
+
+  <nav class="tabs" role="tablist" aria-label="Herramientas">
+    <button role="tab" data-tab="keys" aria-selected="true">Tecla</button>
+    <button role="tab" data-tab="macros" aria-selected="false">Macros</button>
+    <button role="tab" data-tab="test" aria-selected="false">Probar teclas</button>
+    <button role="tab" data-tab="files" aria-selected="false">Archivos</button>
+  </nav>
+
+  <section id="tab-keys">
+    <p id="no-key" class="muted">Elige una tecla del dibujo para cambiar lo que hace.</p>
+    <div id="editor" class="editor" hidden>
+      <div class="props">
+        <h2 id="key-title"></h2>
+        <p id="key-now" class="muted"></p>
+        <div class="row">
+          <button id="capture">Asignar pulsando</button>
+          <button id="inherit">Heredar de la base</button>
+          <button id="none">Que no haga nada</button>
+        </div>
+        <label>Al pulsarla <select id="mode"></select></label>
+        <p id="mode-help" class="muted"></p>
+        <label id="tap-row">Al tocarla suelta <select id="tap"></select></label>
+        <fieldset id="mods"><legend>Añadir modificadores</legend></fieldset>
+      </div>
+      <div class="picker">
+        <input id="search" type="search" placeholder="Buscar función: flecha, F5, volumen…" aria-label="Buscar función">
+        <div id="catalog"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-macros" hidden>
+    <p class="muted">Escribe el texto tal como quieres que salga. Para teclas especiales usa, por ejemplo,
+      <code>${ENTER}</code>, <code>${TAB}</code>, <code>${LEFT}</code>, <code>$CTRL(c)</code> o <code>$WAIT(200)</code>.
+      Para el signo $ escribe <code>$$</code>. Después asigna la macro a una tecla.</p>
+    <div id="macros" class="macros"></div>
+  </section>
+
+  <section id="tab-test" hidden>
+    <p>Pulsa teclas del teclado y se encenderán en el dibujo. Sirve para comprobar que todas responden.
+      Las teclas Fn no se ven aquí, porque el teclado las usa por dentro.</p>
+    <p class="row"><button id="test-toggle">Empezar prueba</button> <span id="test-count" class="muted"></span></p>
+    <p id="test-last" class="test-last" aria-live="polite"></p>
+  </section>
+
+  <section id="tab-files" hidden>
+    <p>Los cambios se guardan solos en este equipo. Exporta la distribución para llevarla a otro o tener una copia.</p>
+    <p class="row"><button id="export">Exportar distribución</button>
+      <button id="import">Importar distribución</button>
+      <button id="export-hex">Exportar firmware (.hex)</button>
+      <button id="template">Volver a la plantilla inicial</button></p>
+    <input id="import-file" type="file" accept="application/json,.json" hidden>
+    <h2>Grabaciones anteriores</h2>
+    <div id="history"></div>
+  </section>
+</main>
+
+<dialog id="flash">
+  <h2>Grabar en el teclado</h2>
+  <ul id="flash-warnings" class="warnings"></ul>
+  <div id="flash-steps"></div>
+  <progress id="flash-progress" max="1" hidden></progress>
+  <pre id="flash-log" hidden></pre>
+  <div class="row end">
+    <button id="flash-close">Cerrar</button>
+    <button id="flash-pick" class="primary">Elegir teclado</button>
+    <button id="flash-go" class="primary" disabled>Borrar y grabar</button>
+  </div>
+</dialog>
+<div id="toast" role="alert" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

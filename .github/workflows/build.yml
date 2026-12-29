@@ -1,0 +1,104 @@
+name: Compilar
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: npm test
+      - name: Los datos coinciden con EasyAVR
+        run: python3 tools/reference.py && git diff --exit-code
+
+  desktop:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      OWNER: ${{ github.repository_owner }}
+      HOMEPAGE: ${{ github.server_url }}/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm libarchive-tools xvfb
+      - run: npm install --no-audit --no-fund
+      - name: Compilar
+        shell: bash
+        run: npm run dist -- "-c.extraMetadata.homepage=$HOMEPAGE" "-c.linux.maintainer=$OWNER <$OWNER@users.noreply.github.com>"
+      - name: Probar el programa compilado (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo chown root dist/linux-unpacked/chrome-sandbox && sudo chmod 4755 dist/linux-unpacked/chrome-sandbox
+          xvfb-run -a dist/linux-unpacked/gh60-editor --smoke
+          dpkg-deb -c dist/*.deb | grep 70-gh60-dfu.rules
+          rpm -qlp dist/*.rpm | grep 70-gh60-dfu.rules
+          bsdtar -tf dist/*.pacman | grep 70-gh60-dfu.rules
+          sudo apt-get install -y ./dist/*.deb && xvfb-run -a gh60-editor --smoke
+      - name: Probar el programa compilado (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist/win-unpacked/Editor GH60.exe" -ArgumentList "--smoke" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Código de salida $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.rpm
+            dist/*.pacman
+            dist/*.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: desktop
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: files, merge-multiple: true }
+      - name: Añadir el código fuente del firmware (GPL)
+        run: curl -fsSL -o files/easyavr-3.06.02-source.tar.gz https://github.com/dhowland/EasyAVR/archive/refs/tags/v3.06.02.tar.gz
+      - run: cd files && sha256sum -- * > SHA256SUMS.txt
+      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Editor GH60 $GITHUB_REF_NAME" --generate-notes
+
+  pages:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: web }
+      - id: deploy
+        uses: actions/deploy-pages@v5

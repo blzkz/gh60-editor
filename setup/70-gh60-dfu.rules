@@ -1,0 +1,2 @@
+# GH60 (ATmega32U4) en modo grabación: permite grabar sin ser administrador.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="03eb", ATTR{idProduct}=="2ff4", TAG+="uaccess"
