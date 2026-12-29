@@ -1,0 +1,31 @@
+name: Firmware
+
+on:
+  push:
+    paths: ["firmware/**", "web/firmware/**", ".github/workflows/firmware.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qmk:
+    runs-on: ubuntu-latest
+    container: ghcr.io/qmk/qmk_cli:latest
+    env:
+      QMK_VERSION: 0.35.2
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: editor }
+      - name: Compilar con QMK
+        run: |
+          git clone -q --depth 1 -b "$QMK_VERSION" https://github.com/qmk/qmk_firmware
+          cd qmk_firmware
+          git submodule update -q --init --depth 1 lib/lufa
+          cp -r ../editor/firmware/keymap keyboards/gh60/revc/keymaps/gh60editor
+          make SKIP_VERSION=yes gh60/revc:gh60editor
+          avr-gcc --version | head -1
+      - uses: actions/upload-artifact@v7
+        with: { name: firmware, path: qmk_firmware/gh60_revc_gh60editor.hex, if-no-files-found: error }
+      - name: El .hex publicado sale de este código
+        run: cmp qmk_firmware/gh60_revc_gh60editor.hex editor/web/firmware/gh60-qmk.hex
