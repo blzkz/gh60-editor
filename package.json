@@ -1,7 +1,7 @@
 {
   "name": "gh60-editor",
   "productName": "Editor GH60",
-  "version": "1.0.0",
+  "version": "0.9.0",
   "description": "Editor de capas, teclas y macros para el teclado GH60 rev. C",
   "license": "GPL-2.0-or-later",
   "author": "Editor GH60",

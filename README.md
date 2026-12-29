@@ -6,6 +6,8 @@ firmware y lo graba por USB, desde el navegador o con la app de escritorio.
 > [!WARNING]
 > Solo sirve para la GH60 **rev. C**. No es compatible con la GH60 *Satan* ni con otras placas.
 > Grabar borra el firmware anterior y normalmente no se puede hacer una copia antes.
+>
+> Versión preliminar: la grabación se ha probado con un chip simulado, pero todavía no con un teclado real.
 
 - 10 capas y 16 macros, con las letras en español o en inglés (US).
 - Teclas que hacen una cosa al tocarlas y otra al mantenerlas.
