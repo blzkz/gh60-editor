@@ -5,6 +5,7 @@ import { decodeMacros, encodeMacros } from "./core/macros.js";
 import { readHex } from "./core/hex.js";
 import { AccessError, USB_FILTER, flash as flashChip } from "./core/dfu.js";
 import { FIRMWARE_VERSION, HID_FILTER, HidAccessError, Keyboard, isKeyboard } from "./core/via.js";
+import { QMK_VERSION, REPO, VERSION } from "./version.js";
 
 const $ = (id) => document.getElementById(id);
 const desktop = window.gh60Desktop; // solo existe en la app de escritorio
@@ -334,6 +335,15 @@ function accessHelp() {
     ", elige «ATm32U4DFU» (USB ID 03EB 2FF4), selecciona «WinUSB» y pulsa «Install Driver». Comprueba bien el dispositivo antes de instalar. Solo hace falta una vez.")];
   return [say("El sistema no deja abrir el teclado. Cierra otros programas que lo estén usando y vuelve a intentarlo.")];
 }
+function openAbout() {
+  const rows = [["Versión", `${VERSION} (${desktop ? "app de escritorio" : "web"})`],
+    ["Firmware incluido", `QMK ${QMK_VERSION}, revisión ${FIRMWARE_VERSION}`],
+    ["Firmware del teclado", link ? `QMK, revisión ${link.kb.version}` + (link.kb.version < FIRMWARE_VERSION ? " (hay una más nueva)" : "")
+      : "Sin conectar. Solo se puede consultar cuando el teclado ya tiene QMK."]];
+  $("about-info").replaceChildren(...rows.flatMap(([name, value]) => [el("dt", { textContent: name }), el("dd", { textContent: value })]));
+  $("about-links").replaceChildren(anchor(REPO + "/releases", "Versiones publicadas"), " · ", anchor(REPO, "Código fuente"));
+  $("about").showModal();
+}
 function hidHelp(e) {
   if (platform === "linux") return [say("El sistema no te deja abrir el teclado. Ejecuta esto una sola vez en una terminal:"), el("pre", { textContent: RULE_COMMAND }),
     say("Después desconecta el teclado, conéctalo y pulsa «Conectar teclado».")];
@@ -421,6 +431,7 @@ function bind() {
   };
   $("flash-open").onclick = openFlash;
   $("connect").onclick = pickKeyboard;
+  $("about-open").onclick = openAbout; $("about-close").onclick = () => $("about").close();
   $("help-close").onclick = () => $("help").close();
   $("sync").addEventListener("cancel", (e) => e.preventDefault());
   $("sync-keyboard").onclick = () => { $("sync").close(); if (link) useKeyboard(); };

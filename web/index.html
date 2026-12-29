@@ -16,6 +16,7 @@
   <span class="grow"></span>
   <label>Letras <select id="legends"><option value="es">Español</option><option value="us">Inglés (US)</option></select></label>
   <a id="get-app" hidden>Descargar la app</a>
+  <button id="about-open">Acerca de</button>
   <button id="undo" title="Ctrl+Z">Deshacer</button>
   <button id="flash-open">Preparar teclado</button>
   <button id="connect" class="primary">Conectar teclado</button>
@@ -112,6 +113,13 @@
   <h2>No se puede abrir el teclado</h2>
   <div id="help-steps"></div>
   <div class="row end"><button id="help-close">Cerrar</button></div>
+</dialog>
+<dialog id="about">
+  <h2>Editor GH60</h2>
+  <dl id="about-info" class="info"></dl>
+  <p id="about-links"></p>
+  <p class="muted">Software libre con licencia GPL 2.0 o posterior.</p>
+  <div class="row end"><button id="about-close">Cerrar</button></div>
 </dialog>
 <div id="toast" role="alert" hidden></div>
 <script type="module" src="app.js"></script>

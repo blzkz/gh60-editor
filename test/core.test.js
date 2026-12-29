@@ -8,6 +8,7 @@ import { CHARS, KEYCODES } from "../web/core/tables.js";
 import { readHex } from "../web/core/hex.js";
 import { Bootloader, DfuError, flash } from "../web/core/dfu.js";
 import { HidAccessError, Keyboard, ViaError, isKeyboard } from "../web/core/via.js";
+import { QMK_VERSION, VERSION } from "../web/version.js";
 import { FakeChip } from "./fake-chip.js";
 import { FakeKeyboard, play } from "./fake-keyboard.js";
 
@@ -15,6 +16,11 @@ const text = (path) => readFile(new URL(path, import.meta.url), "utf8");
 const image = readHex(await text("../web/firmware/gh60-qmk.hex"));
 const { spanish } = JSON.parse(await text("fixtures/spanish.json"));
 const { H, S, key } = la, BLANK = Array.from({ length: 16 }, () => ({ name: "", text: "" }));
+
+test("la versión que se muestra es la del paquete", async () => {
+  assert.equal(JSON.parse(await text("../package.json")).version, VERSION);
+  assert.ok((await text("../.github/workflows/firmware.yml")).includes(`QMK_VERSION: ${QMK_VERSION}\n`));
+});
 
 /* ---------- distribución y códigos de QMK ---------- */
 test("el firmware compilado lleva dentro la misma plantilla que la app", () => {
