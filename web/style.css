@@ -21,7 +21,7 @@ h1 { font-size: 18px; margin: 0; } h2 { font-size: 16px; margin: 0 0 4px; }
 main { max-width: 1120px; margin: 0 auto; padding: 20px 24px 60px; }
 .grow { flex: 1; } .muted { color: var(--muted); } p { margin: 0 0 12px; max-width: 75ch; }
 .device::before { content: "●"; margin-right: 6px; color: var(--muted); }
-.device.ok::before { color: var(--good); } .device.boot::before { color: var(--accent); }
+.device.ok::before { color: var(--good); } .device.boot::before { color: var(--accent); } .device.error::before { color: #e5484d; }
 button, select, input, textarea { font: inherit; color: inherit; background: var(--panel);
   border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; }
 button { cursor: pointer; } button:hover:not(:disabled) { border-color: var(--accent); }

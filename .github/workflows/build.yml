@@ -18,8 +18,6 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24 }
       - run: npm test
-      - name: Los datos coinciden con EasyAVR
-        run: python3 tools/reference.py && git diff --exit-code
 
   desktop:
     needs: test
@@ -79,10 +77,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { path: files, merge-multiple: true }
       - name: Añadir el código fuente del firmware (GPL)
-        run: curl -fsSL -o files/easyavr-3.06.02-source.tar.gz https://github.com/dhowland/EasyAVR/archive/refs/tags/v3.06.02.tar.gz
+        run: curl -fsSL -o files/qmk_firmware-0.35.2-source.tar.gz https://github.com/qmk/qmk_firmware/archive/refs/tags/0.35.2.tar.gz
       - run: cd files && sha256sum -- * > SHA256SUMS.txt
       - run: >-
-          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Editor GH60 $GITHUB_REF_NAME" --notes "Versión preliminar: la grabación se ha probado con un chip simulado, pero todavía no con un teclado real. Solo para GH60 rev. C." --generate-notes
+          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Editor GH60 $GITHUB_REF_NAME" --notes "Versión preliminar: ahora usa QMK, y la app lee y cambia las capas sin volver a grabar. Está probada con un teclado simulado, pero todavía no con uno real. Solo para GH60 rev. C." --generate-notes
 
   pages:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

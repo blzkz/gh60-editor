@@ -1,6 +1,6 @@
 // Graba el ATmega32U4 a través de su cargador Atmel DFU, usando WebUSB.
 // Protocolo: documento 7618 de Atmel; secuencia equivalente a la de dfu-programmer 1.1.0.
-import { FLASH_LIMIT } from "./firmware.js";
+import { FLASH_LIMIT } from "./hex.js";
 
 export const USB_FILTER = { vendorId: 0x03eb, productId: 0x2ff4 };
 const DNLOAD = 1, UPLOAD = 2, GETSTATUS = 3, CLRSTATUS = 4, ABORT = 6;

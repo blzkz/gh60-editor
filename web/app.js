@@ -1,13 +1,17 @@
 import { CATALOG as catalog, KEYS as keys } from "./core/catalog.js";
-import { H, INFO as info, MODS as MOD_BITS, S, canTap, defaultLayout, effective as resolve, generate, isMacro, isStandard as isStd,
-  modesFor, normalize, posOf, readHex, warnings, writeHex } from "./core/firmware.js";
+import { H, INFO as info, MODS as MOD_BITS, S, canTap, defaultLayout, effective as resolve, fromKeymap, isMacro, isRaw,
+  isStandard as isStd, modesFor, normalize, oneSide, posOf, toKeymap, warnings } from "./core/layout.js";
+import { decodeMacros, encodeMacros } from "./core/macros.js";
+import { readHex } from "./core/hex.js";
 import { AccessError, USB_FILTER, flash as flashChip } from "./core/dfu.js";
+import { FIRMWARE_VERSION, HID_FILTER, HidAccessError, Keyboard, isKeyboard } from "./core/via.js";
 
 const $ = (id) => document.getElementById(id);
 const desktop = window.gh60Desktop; // solo existe en la app de escritorio
 const platform = /Windows/.test(navigator.userAgent) ? "windows" : /Linux|X11/.test(navigator.userAgent) ? "linux" : "other";
 let layout, layer = 0, selected = null;
 let undoStack = [], capturing = false, testing = false, seen = new Set(), saveTimer = null;
+let link = null; // teclado conectado: { kb, keymap, macros } con lo que tiene guardado
 let device = null, job = { state: "idle", log: [], message: "" };
 
 const MODES = [
@@ -16,7 +20,6 @@ const MODES = [
   ["lockable", "Fijar con doble toque", "Normal, pero con dos toques rápidos se queda activada hasta que la pulses otra vez."],
   ["toggle", "Interruptor", "Una pulsación la activa y la siguiente la desactiva."],
   ["sticky", "Un solo uso", "Se queda activada solo para la siguiente tecla."],
-  ["rapid", "Repetición rápida", "Se repite muy rápido mientras la mantienes."],
 ];
 const MODS = { L_Ctrl: "Ctrl izq", L_Shift: "Shift izq", L_Alt: "Alt", L_GUI: "Super izq",
   R_Ctrl: "Ctrl der", R_Shift: "Shift der", R_Alt: "Alt Gr", R_GUI: "Super der" };
@@ -43,14 +46,10 @@ const store = {
   get(name, fallback) { try { return JSON.parse(localStorage.getItem("gh60-" + name)) ?? fallback; } catch { return fallback; } },
   set(name, value) { localStorage.setItem("gh60-" + name, JSON.stringify(value)); },
 };
-let baseImage;
-async function buildImage() {
-  if (!baseImage) {
-    const res = await fetch("./firmware/gh60-base.hex");
-    if (!res.ok) throw new Error("No se ha podido cargar el firmware base.");
-    baseImage = readHex(await res.text());
-  }
-  return generate(layout, baseImage);
+async function firmwareText() {
+  const res = await fetch("./firmware/gh60-qmk.hex");
+  if (!res.ok) throw new Error("No se ha podido cargar el firmware.");
+  return res.text();
 }
 let toastTimer;
 function toast(text) {
@@ -62,7 +61,8 @@ function el(tag, props = {}, ...children) {
   node.append(...children); return node;
 }
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const label = (code) => code === "0" ? "Nada" : info[code] ? info[code][layout.legends === "es" ? 2 : 3] : code;
+const label = (code) => code === "0" ? "Nada" : isRaw(code) ? "Especial " + code.slice(3)
+  : info[code] ? info[code][layout.legends === "es" ? 2 : 3] : code;
 const own = (pos) => layout.layers[layer].keys[pos];
 const effective = (pos) => resolve(layout, layer, pos);
 
@@ -81,12 +81,13 @@ function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 
 function save() {
   clearTimeout(saveTimer); saveTimer = null;
   try { store.set("layout", layout); } catch { toast("No se ha podido guardar. Exporta la distribución para no perderla."); }
+  if (link && !$("sync").open) push();
 }
 function setKey(changes) {
   const pos = selected, key = { code: "0", mode: "normal", tap: null, mods: [], ...clone(effective(pos)), ...changes };
   if (!modesFor(key.code).includes(key.mode)) key.mode = "normal";
   if (key.mode === "tap") key.tap = key.tap || H + "ESCAPE"; else key.tap = null;
-  if (!isStd(key.code)) key.mods = [];
+  key.mods = isStd(key.code) ? oneSide(key.mods) : [];
   change(() => { layout.layers[layer].keys[pos] = key; });
 }
 function assign(code) { setKey({ code, mode: "normal", tap: null, mods: [] }); }
@@ -134,7 +135,7 @@ function renderEditor() {
   const e = effective(selected), mine = own(selected), base = keys.find((k) => posOf(k) === selected)[6];
   $("key-title").textContent = `Tecla «${label(base)}» · capa ${layer}`;
   $("key-now").textContent = (mine || layer === 0 ? "Ahora: " : "Hereda de la base: ") + label(e.code)
-    + (info[e.code]?.[4] ? ". " + info[e.code][4] : "");
+    + (info[e.code]?.[4] ? ". " + info[e.code][4] : isRaw(e.code) ? ". La ha puesto otro programa; se conserva mientras no la cambies" : "");
   $("inherit").hidden = layer === 0; $("inherit").disabled = !mine;
   $("capture").textContent = capturing ? "Pulsa una tecla… (clic para cancelar)" : "Asignar pulsando";
   $("capture").classList.toggle("on", capturing);
@@ -176,10 +177,10 @@ function renderCatalog() {
 }
 function renderMacros() {
   $("macros").replaceChildren(...layout.macros.map((m, i) => {
-    const name = el("input", { value: m.name, placeholder: "Nombre", maxLength: 40 }), text = el("textarea", { value: m.text, rows: 1, placeholder: "Texto que escribe" });
+    const name = el("input", { value: m.name, placeholder: "Nombre", maxLength: 40 }), text = el("textarea", { value: m.text, rows: 1, placeholder: m.raw ? "Hecha con otro programa. Escribe aquí para sustituirla." : "Texto que escribe" });
     name.setAttribute("aria-label", `Nombre de la macro ${i + 1}`); text.setAttribute("aria-label", `Texto de la macro ${i + 1}`);
     name.oninput = () => change(() => { layout.macros[i].name = name.value; }, "mn" + i);
-    text.oninput = () => change(() => { layout.macros[i].text = text.value; }, "mt" + i);
+    text.oninput = () => change(() => { layout.macros[i].text = text.value; delete layout.macros[i].raw; }, "mt" + i);
     return el("div", { className: "macro" }, el("strong", { textContent: "Macro " + (i + 1) }), name, text);
   }));
 }
@@ -188,11 +189,11 @@ function renderHistory() {
   $("history").replaceChildren(...(list.length ? list.map((item) => {
     const b = el("button", { textContent: "Recuperar" });
     b.onclick = () => {
-      try { replaceLayout(normalize(item.layout)); toast("Distribución recuperada. Aún no está grabada en el teclado."); }
+      try { replaceLayout(normalize(item.layout)); toast("Distribución recuperada. Puedes deshacerlo."); }
       catch (e) { toast(e.message); }
     };
     return el("div", { className: "hist" }, el("span", { textContent: new Date(item.date).toLocaleString("es") }), b);
-  }) : [el("p", { className: "muted", textContent: "Todavía no has grabado ninguna distribución." })]));
+  }) : [el("p", { className: "muted", textContent: "Todavía no hay ninguna copia." })]));
 }
 function replaceLayout(next) { change(() => { layout = next; }); renderMacros(); }
 function showTab(name) {
@@ -234,23 +235,112 @@ function onKey(ev, down) {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z" && !/INPUT|TEXTAREA/.test(ev.target.tagName)) { ev.preventDefault(); undo(); }
 }
 
-/* ---------- grabación ---------- */
-const RULE = 'SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="03eb", ATTR{idProduct}=="2ff4", TAG+="uaccess"';
-const RULE_COMMAND = `echo '${RULE}' | sudo tee /etc/udev/rules.d/70-gh60-dfu.rules && sudo udevadm control --reload`;
+/* ---------- teclado conectado: leer y cambiar en vivo ---------- */
+const same = (a, b) => !!a && a.length === b.length && a.every((x, i) => x === b[i]);
+function backup(old) {
+  const text = JSON.stringify(old), list = store.get("history", []);
+  if (JSON.stringify(list[0]?.layout) === text) return;
+  try { store.set("history", [{ date: Date.now(), layout: old }, ...list].slice(0, 20)); } catch { /* sin sitio: no es grave */ }
+  renderHistory();
+}
+function fromKeyboard() {
+  const keys = fromKeymap(link.keymap);
+  return { ...clone(layout), layers: layout.layers.map((l, n) => ({ name: l.name, keys: keys[n] })),
+    macros: decodeMacros(link.macros, layout.legends, layout.macros) };
+}
+function matchesKeyboard() {
+  try { return same(link.keymap, toKeymap(layout, link.keymap)) && same(link.macros, encodeMacros(layout.macros, layout.legends, link.kb.macroSize)); }
+  catch { return false; }
+}
+let pushing = false, pushError = "";
+async function push() {
+  if (!link || pushing) return;
+  pushing = true; pushError = "";
+  const target = link;
+  try {
+    // Si se edita mientras se escribe, se repite hasta que el teclado queda igual.
+    for (let sent; link === target && sent !== JSON.stringify(layout);) {
+      sent = JSON.stringify(layout); renderLink();
+      await target.kb.writeKeymap(target.keymap, toKeymap(layout, target.keymap));
+      await target.kb.writeMacros(target.macros, encodeMacros(layout.macros, layout.legends, target.kb.macroSize));
+    }
+    if (link === target) store.set("synced", layout);
+  } catch (e) { pushError = e.message; }
+  pushing = false; renderLink();
+}
+async function connect(hid) {
+  if (link || !hid || connect.busy) return;
+  connect.busy = true;
+  const kb = new Keyboard(hid);
+  try {
+    await kb.open();
+    link = { kb, hid, keymap: await kb.readKeymap(), macros: await kb.readMacros() }; pushError = "";
+    const mine = JSON.stringify(layout), untouched = !store.get("layout", null) || mine === JSON.stringify(store.get("synced", null));
+    if (matchesKeyboard()) store.set("synced", layout);
+    else if (untouched) useKeyboard();
+    else $("sync").showModal();
+  } catch (e) {
+    link = null; await kb.close(); failed = hid;
+    if (e instanceof HidAccessError) { $("help-steps").replaceChildren(...hidHelp(e)); $("help").showModal(); } else toast(e.message);
+  }
+  connect.busy = false; renderLink();
+}
+let failed = null; // no se reintenta solo con un teclado que ya ha dado error
+function useKeyboard() {
+  backup(layout); change(() => { layout = fromKeyboard(); }); renderMacros(); store.set("synced", layout);
+}
+async function findKeyboard() {
+  if (!navigator.hid || link || connect.busy) return;
+  const hid = (await navigator.hid.getDevices()).find(isKeyboard);
+  if (!hid) failed = null;
+  if (hid && hid !== failed) connect(hid);
+}
+async function pickKeyboard() {
+  if (!navigator.hid) { toast("Este navegador no puede hablar con el teclado. Usa Chrome, Edge o la app de escritorio."); return; }
+  failed = null;
+  try {
+    if (desktop) {
+      await findKeyboard();
+      if (!link && !connect.busy && !failed) toast("No hay ningún teclado GH60 con el firmware nuevo. Si es la primera vez, usa «Preparar teclado».");
+    } else { const [hid] = await navigator.hid.requestDevice({ filters: [HID_FILTER] }); if (hid) await connect(hid); }
+  } catch (e) { toast(e.message); }
+}
+function unplugged(hid) {
+  if (!link || (hid && hid !== link.hid)) return;
+  link = null; if ($("sync").open) $("sync").close();
+  renderLink();
+}
+function renderLink() {
+  const [cls, text] = !link ? ["", "Sin teclado: los cambios se quedan en este equipo"]
+    : pushError ? ["error", "Sin guardar en el teclado: " + pushError]
+    : pushing ? ["boot", "Guardando en el teclado…"] : ["ok", "Teclado conectado: los cambios se guardan al momento"];
+  $("device").className = "device " + cls; $("device").textContent = text;
+  $("connect").hidden = !!link;
+  const current = link && link.kb.version >= FIRMWARE_VERSION;
+  $("flash-open").hidden = !!current; $("flash-open").textContent = link ? "Actualizar firmware" : "Preparar teclado";
+}
+
+/* ---------- instalar el firmware ---------- */
+const RULES = ['SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="03eb", ATTR{idProduct}=="2ff4", TAG+="uaccess"',
+  'KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="4335", ATTRS{idProduct}=="0001", TAG+="uaccess"'];
+const RULE_COMMAND = `printf '%s\\n' ${RULES.map((x) => `'${x}'`).join(" ")} | sudo tee /etc/udev/rules.d/70-gh60-dfu.rules && sudo udevadm control --reload`;
 const say = (textContent, className = "") => el("p", { textContent, className });
-const link = (href, textContent) => el("a", { href, textContent, target: "_blank", rel: "noreferrer" });
+const anchor = (href, textContent) => el("a", { href, textContent, target: "_blank", rel: "noreferrer" });
 
 function accessHelp() {
   if (platform === "linux") return [say("El sistema no te deja escribir en el teclado. Ejecuta esto una sola vez en una terminal:"), el("pre", { textContent: RULE_COMMAND }),
     say("Después desconecta el teclado, conéctalo y vuelve a ponerlo en modo grabación.")];
-  if (platform === "windows") return [el("p", {}, "Windows necesita el driver WinUSB para el modo grabación. Con el teclado en ese modo, abre ", link("https://zadig.akeo.ie/", "Zadig"),
+  if (platform === "windows") return [el("p", {}, "Windows necesita el driver WinUSB para el modo grabación. Con el teclado en ese modo, abre ", anchor("https://zadig.akeo.ie/", "Zadig"),
     ", elige «ATm32U4DFU» (USB ID 03EB 2FF4), selecciona «WinUSB» y pulsa «Install Driver». Comprueba bien el dispositivo antes de instalar. Solo hace falta una vez.")];
   return [say("El sistema no deja abrir el teclado. Cierra otros programas que lo estén usando y vuelve a intentarlo.")];
 }
+function hidHelp(e) {
+  if (platform === "linux") return [say("El sistema no te deja abrir el teclado. Ejecuta esto una sola vez en una terminal:"), el("pre", { textContent: RULE_COMMAND }),
+    say("Después desconecta el teclado, conéctalo y pulsa «Conectar teclado».")];
+  return [say(`El sistema no deja abrir el teclado (${e.message}). Cierra otros programas que lo estén usando, como VIA, y vuelve a intentarlo.`)];
+}
 function renderFlash() {
   const running = job.state === "running", parts = [];
-  $("device").className = "device " + (device ? "boot" : "");
-  $("device").textContent = device ? "Listo para grabar" : "Sin teclado en modo grabación";
   $("flash-close").disabled = running;
   $("flash-go").hidden = !navigator.usb || job.state === "done"; $("flash-go").disabled = running || !device;
   $("flash-go").textContent = job.state === "error" ? "Reintentar" : "Borrar y grabar";
@@ -258,12 +348,14 @@ function renderFlash() {
   $("flash-log").hidden = !job.log.length; $("flash-log").textContent = job.log.join("\n");
   $("flash-progress").hidden = !running; $("flash-progress").value = job.progress ?? 0;
   if (running) parts.push(say(job.message + "… No desconectes el teclado."));
-  else if (job.state === "done") parts.push(say("Listo: grabado y verificado. Si el teclado no escribe, desconéctalo y vuelve a conectarlo."));
+  else if (job.state === "done") parts.push(say("Listo: firmware instalado y verificado. Si el teclado no escribe, desconéctalo y vuelve a conectarlo."),
+    say(link ? "El teclado ya está conectado al editor." : desktop ? "El editor lo conectará solo en unos segundos." : "Ahora cierra esta ventana y pulsa «Conectar teclado»."));
   else {
     if (job.state === "error") parts.push(say(job.message), ...(job.access ? accessHelp() : [say("Si el teclado no escribe, sigue en modo grabación: no se ha estropeado y puedes volver a intentarlo.")]));
-    if (!navigator.usb) parts.push(say("Este navegador no puede acceder al USB. Abre esta página en Chrome, Edge u otro navegador basado en Chromium, usa la app de escritorio, o exporta el firmware y grábalo con otra herramienta."));
-    else if (device) parts.push(say("El teclado está listo. Se borrará su firmware actual, sin copia, y se grabará esta distribución. Tarda unos segundos."));
-    else parts.push(say("Pon el teclado en modo grabación con el botón blanco de la placa o con tu tecla «Modo grabación»." + (desktop ? " La app lo detectará sola." : " Después pulsa «Elegir teclado» y selecciona ATm32U4DFU.")),
+    if (!navigator.usb) parts.push(say("Este navegador no puede acceder al USB. Abre esta página en Chrome, Edge u otro navegador basado en Chromium, usa la app de escritorio, o exporta el firmware desde «Archivos» y grábalo con otra herramienta."));
+    else if (device) parts.push(say("Listo para grabar. Se borrará el firmware actual, sin copia, y se instalará QMK. Tarda unos segundos. No hace falta escribir nada: basta con el ratón o la pantalla táctil."));
+    else parts.push(say("Solo hace falta una vez. Después podrás ver y cambiar las capas sin volver a grabar."),
+      say("Pon el teclado en modo grabación con el botón de la placa. Si ya tiene este firmware, usa tu tecla «Modo grabación» o conéctalo manteniendo Esc, que además borra sus capas." + (desktop ? " La app lo detectará sola." : " Después pulsa «Elegir teclado» y selecciona ATm32U4DFU.")),
       say("En ese modo el teclado deja de escribir. Si cambias de idea, desconéctalo y vuelve a conectarlo: no se habrá borrado nada.", "muted"));
     if (!device && platform !== "other" && navigator.usb) parts.push(el("details", {}, el("summary", { textContent: "No aparece el teclado" }), ...accessHelp()));
   }
@@ -281,24 +373,22 @@ async function pickDevice() {
   renderFlash();
 }
 async function runFlash() {
-  const target = device, snapshot = clone(layout);
+  const target = device;
   job = { state: "running", log: [], message: "Preparando" }; renderFlash();
   try {
-    const image = await buildImage();
+    const image = readHex(await firmwareText());
     await flashChip(target, image, (message, progress) => {
       if (message !== job.message) job.log.push("• " + message);
       Object.assign(job, { message, progress }); renderFlash();
     });
     job.state = "done";
-    try { store.set("history", [{ date: Date.now(), layout: snapshot }, ...store.get("history", [])].slice(0, 20)); } catch { /* sin sitio: no es grave */ }
-    renderHistory();
   } catch (e) { Object.assign(job, { state: "error", message: e.message, access: e instanceof AccessError }); }
   device = null; await findDevice(); renderFlash();
 }
 function openFlash() {
   save();
   if (job.state !== "running") job = { state: "idle", log: [], message: "" };
-  $("flash-warnings").replaceChildren(...warningItems()); renderFlash(); $("flash").showModal();
+  renderFlash(); $("flash").showModal();
 }
 function download(name, text) {
   const a = el("a", { href: URL.createObjectURL(new Blob([text])), download: name });
@@ -321,7 +411,7 @@ function bind() {
   $("test-toggle").onclick = () => { toggleTest(); $("test-toggle").blur(); };
   $("template").onclick = () => { replaceLayout(defaultLayout()); toast("Plantilla inicial cargada. Puedes deshacerlo."); };
   $("export").onclick = () => download("gh60-distribucion.json", JSON.stringify(layout, null, 1));
-  $("export-hex").onclick = async () => { try { download("gh60.hex", writeHex(await buildImage())); } catch (e) { toast(e.message); } };
+  $("export-hex").onclick = async () => { try { download("gh60-qmk.hex", await firmwareText()); } catch (e) { toast(e.message); } };
   $("import").onclick = () => $("import-file").click();
   $("import-file").onchange = async () => {
     const file = $("import-file").files[0]; $("import-file").value = "";
@@ -330,11 +420,17 @@ function bind() {
     catch (e) { toast(e instanceof SyntaxError ? "El archivo no es una distribución válida." : e.message); }
   };
   $("flash-open").onclick = openFlash;
+  $("connect").onclick = pickKeyboard;
+  $("help-close").onclick = () => $("help").close();
+  $("sync").addEventListener("cancel", (e) => e.preventDefault());
+  $("sync-keyboard").onclick = () => { $("sync").close(); if (link) useKeyboard(); };
+  $("sync-mine").onclick = () => { $("sync").close(); if (link) { backup(fromKeyboard()); push(); } };
   $("flash-close").onclick = () => $("flash").close();
   $("flash").addEventListener("cancel", (e) => { if (job.state === "running") e.preventDefault(); });
   $("flash-pick").onclick = pickDevice; $("flash-go").onclick = runFlash;
   navigator.usb?.addEventListener("connect", findDevice); navigator.usb?.addEventListener("disconnect", findDevice);
-  if (desktop) setInterval(findDevice, 1500);
+  navigator.hid?.addEventListener("connect", findKeyboard); navigator.hid?.addEventListener("disconnect", (e) => unplugged(e.device));
+  if (desktop) setInterval(() => { findDevice(); findKeyboard(); }, 1500);
   addEventListener("keydown", (e) => onKey(e, true)); addEventListener("keyup", (e) => onKey(e, false));
   addEventListener("beforeunload", (e) => { if (saveTimer) save(); if (job.state === "running") e.preventDefault(); });
 }
@@ -346,6 +442,6 @@ function start() {
   }
   const user = /^([\w-]+)\.github\.io$/.exec(location.hostname);
   if (user) { $("get-app").href = `https://github.com/${user[1]}/${location.pathname.split("/")[1]}/releases/latest`; $("get-app").hidden = false; }
-  bind(); render(); renderMacros(); renderHistory(); renderFlash(); findDevice();
+  bind(); render(); renderMacros(); renderHistory(); renderFlash(); renderLink(); findDevice(); findKeyboard();
 }
 start();

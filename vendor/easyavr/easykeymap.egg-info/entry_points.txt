@@ -1,3 +1,0 @@
-[gui_scripts]
-easykeymap = easykeymap.__main__:main
-

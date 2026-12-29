@@ -5,7 +5,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), WEB = path.join(HERE, "..", "web");
 const ORIGIN = "app://gh60", smoke = process.argv.includes("--smoke");
-const isKeyboard = (d) => d.vendorId === 0x03eb && d.productId === 0x2ff4;
+// El cargador de arranque (USB) y el teclado con QMK (HID).
+const DEVICES = { usb: [0x03eb, 0x2ff4], hid: [0x4335, 0x0001] };
+const isKeyboard = (type, d) => DEVICES[type]?.[0] === d.vendorId && DEVICES[type][1] === d.productId;
 const isOurs = (url) => typeof url === "string" && (url === ORIGIN || url.startsWith(ORIGIN + "/"));
 
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -36,10 +38,10 @@ async function runSmoke(win) {
     win.webContents.once("did-fail-load", (_e, code, text) => no(new Error(`${code} ${text}`)));
   });
   const result = await win.webContents.executeJavaScript(`(async () => {
-    const fw = await import("./core/firmware.js");
-    const base = fw.readHex(await (await fetch("./firmware/gh60-base.hex")).text());
+    const { readHex } = await import("./core/hex.js");
+    const image = readHex(await (await fetch("./firmware/gh60-qmk.hex")).text());
     return { keys: document.querySelectorAll(".key").length, usb: (await navigator.usb.getDevices()).length,
-      desktop: window.gh60Desktop === true, bytes: fw.generate(fw.defaultLayout(), base).length };
+      hid: (await navigator.hid.getDevices()).length, desktop: window.gh60Desktop === true, bytes: image.length };
   })()`);
   console.log("SMOKE " + JSON.stringify(result));
   if (result.keys !== 62 || !result.desktop || result.bytes < 10000) throw new Error("La interfaz no ha cargado bien.");
@@ -52,11 +54,11 @@ else {
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
     protocol.handle("app", serve);
-    // Solo se permite el USB, solo para esta interfaz y solo para el teclado en modo grabación.
+    // Solo se permite USB y HID, solo para esta interfaz y solo para el teclado.
     const ses = session.defaultSession;
-    ses.setPermissionCheckHandler((_wc, permission, origin) => permission === "usb" && isOurs(origin));
+    ses.setPermissionCheckHandler((_wc, permission, origin) => ["usb", "hid"].includes(permission) && isOurs(origin));
     ses.setPermissionRequestHandler((_wc, _permission, done) => done(false));
-    ses.setDevicePermissionHandler((d) => d.deviceType === "usb" && isOurs(d.origin) && isKeyboard(d.device));
+    ses.setDevicePermissionHandler((d) => isOurs(d.origin) && isKeyboard(d.deviceType, d.device));
     const win = createWindow();
     if (smoke) await runSmoke(win).then(() => app.exit(0), (e) => { console.error(e); app.exit(1); });
   });

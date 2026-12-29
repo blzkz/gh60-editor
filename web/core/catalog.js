@@ -1,7 +1,7 @@
 // Teclas físicas de la GH60 rev. C (ISO, 62 teclas) y funciones asignables.
 
 // [fila, columna, x, y, ancho, alto, función por defecto], en unidades de tecla.
-// Coincide con LAYOUT_60_iso de QMK (gh60/revc) y con la disposición [ISO] de EasyAVR.
+// Coincide con LAYOUT_60_iso de QMK (gh60/revc).
 export const KEYS = [
   [0, 0, 0, 0, 1, 1, "HID_KEYBOARD_SC_ESCAPE"],
   [0, 1, 1, 0, 1, 1, "HID_KEYBOARD_SC_1_AND_EXCLAMATION"],
@@ -175,11 +175,6 @@ export const CATALOG = [
   ["Capas", "SCANCODE_FN2", "Fn2", "Fn2", "Activa la capa 2"],
   ["Capas", "SCANCODE_FN3", "Fn3", "Fn3", "Activa la capa 3"],
   ["Capas", "SCANCODE_FN4", "Fn4", "Fn4", "Activa la capa 4"],
-  ["Capas", "SCANCODE_FN5", "Fn5", "Fn5", "Activa la capa 5"],
-  ["Capas", "SCANCODE_FN6", "Fn6", "Fn6", "Activa la capa 6"],
-  ["Capas", "SCANCODE_FN7", "Fn7", "Fn7", "Activa la capa 7"],
-  ["Capas", "SCANCODE_FN8", "Fn8", "Fn8", "Activa la capa 8"],
-  ["Capas", "SCANCODE_FN9", "Fn9", "Fn9", "Activa la capa 9"],
   ["Capas", "SCANCODE_FN0", "Fn0", "Fn0", "Vuelve a la capa base"],
   ["Multimedia", "SCANCODE_MUTE", "Silencio", "Silencio", ""],
   ["Multimedia", "SCANCODE_VOL_DEC", "Vol −", "Vol −", ""],
@@ -244,11 +239,6 @@ export const CATALOG = [
   ["Macros", "SCANCODE_M14", "Macro 14", "Macro 14", ""],
   ["Macros", "SCANCODE_M15", "Macro 15", "Macro 15", ""],
   ["Macros", "SCANCODE_M16", "Macro 16", "Macro 16", ""],
-  ["Macros", "SCANCODE_MRAM_RECORD", "Grabar macro", "Grabar macro", "Empieza o termina de grabar una macro temporal"],
-  ["Macros", "SCANCODE_MRAM_PLAY", "Repetir macro", "Repetir macro", "Reproduce la macro temporal"],
-  ["Teclado", "SCANCODE_BOOT", "Modo grabación", "Modo grabación", "Prepara el teclado para grabar un firmware nuevo"],
+  ["Teclado", "SCANCODE_BOOT", "Modo grabación", "Modo grabación", "Prepara el teclado para actualizar su firmware"],
   ["Teclado", "SCANCODE_WINLOCK", "Bloq Super", "Bloq Super", "Desactiva la tecla Super/Windows"],
-  ["Teclado", "SCANCODE_KEYLOCK", "Bloq teclado", "Bloq teclado", "Deja de enviar teclas hasta pulsarla otra vez"],
-  ["Teclado", "SCANCODE_CONFIG", "Menú interno", "Menú interno", "Escribe un menú de ajustes en el editor de texto abierto"],
-  ["Teclado", "SCANCODE_KEEPAWAKE", "Mantener activo", "Mantener activo", "Mueve el ratón para que el equipo no se suspenda"],
 ];

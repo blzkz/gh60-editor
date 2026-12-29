@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Editor GH60</title>
-<meta name="description" content="Editor de capas, teclas y macros para el teclado GH60 rev. C. Graba el firmware desde el navegador.">
+<meta name="description" content="Editor de capas, teclas y macros para el teclado GH60 rev. C. Lee y cambia las capas desde el navegador.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
@@ -17,7 +17,8 @@
   <label>Letras <select id="legends"><option value="es">Español</option><option value="us">Inglés (US)</option></select></label>
   <a id="get-app" hidden>Descargar la app</a>
   <button id="undo" title="Ctrl+Z">Deshacer</button>
-  <button id="flash-open" class="primary">Grabar en el teclado</button>
+  <button id="flash-open">Preparar teclado</button>
+  <button id="connect" class="primary">Conectar teclado</button>
 </header>
 <main>
   <p id="notice" class="notice" hidden></p>
@@ -76,20 +77,20 @@
   </section>
 
   <section id="tab-files" hidden>
-    <p>Los cambios se guardan solos en este equipo. Exporta la distribución para llevarla a otro o tener una copia.</p>
+    <p>Los cambios se guardan solos en este equipo y, si está conectado, en el teclado. Exporta la distribución para llevarla a otro o tener una copia.</p>
     <p class="row"><button id="export">Exportar distribución</button>
       <button id="import">Importar distribución</button>
       <button id="export-hex">Exportar firmware (.hex)</button>
       <button id="template">Volver a la plantilla inicial</button></p>
     <input id="import-file" type="file" accept="application/json,.json" hidden>
-    <h2>Grabaciones anteriores</h2>
+    <h2>Copias automáticas</h2>
+    <p class="muted">Se guarda una copia cada vez que se sustituyen las capas de este equipo o las del teclado.</p>
     <div id="history"></div>
   </section>
 </main>
 
 <dialog id="flash">
-  <h2>Grabar en el teclado</h2>
-  <ul id="flash-warnings" class="warnings"></ul>
+  <h2>Instalar el firmware</h2>
   <div id="flash-steps"></div>
   <progress id="flash-progress" max="1" hidden></progress>
   <pre id="flash-log" hidden></pre>
@@ -98,6 +99,19 @@
     <button id="flash-pick" class="primary">Elegir teclado</button>
     <button id="flash-go" class="primary" disabled>Borrar y grabar</button>
   </div>
+</dialog>
+<dialog id="sync">
+  <h2>¿Qué capas quieres usar?</h2>
+  <p>Las capas del teclado y las de este equipo son distintas. Se guardará una copia de las que descartes.</p>
+  <div class="row end">
+    <button id="sync-mine">Pasar las de este equipo al teclado</button>
+    <button id="sync-keyboard" class="primary">Usar las del teclado</button>
+  </div>
+</dialog>
+<dialog id="help">
+  <h2>No se puede abrir el teclado</h2>
+  <div id="help-steps"></div>
+  <div class="row end"><button id="help-close">Cerrar</button></div>
 </dialog>
 <div id="toast" role="alert" hidden></div>
 <script type="module" src="app.js"></script>
