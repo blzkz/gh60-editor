@@ -7,7 +7,8 @@ teclado y las cambia al momento, desde el navegador o con la app de escritorio. 
 > Solo sirve para la GH60 **rev. C**. No es compatible con la GH60 *Satan* ni con otras placas.
 > Instalar el firmware borra el anterior, y el chip no permite hacer una copia antes.
 >
-> Versión preliminar: está probada con un teclado simulado, pero todavía no con uno real.
+> Probado en una GH60 rev. C real con la app de escritorio en Linux (SteamOS): la grabación, las letras y las flechas
+> funcionan. En Windows y con las macros solo se ha probado con un teclado simulado.
 
 - 5 capas y 16 macros (unos 280 bytes en total), con las letras en español o en inglés (US).
 - Teclas que hacen una cosa al tocarlas y otra al mantenerlas.

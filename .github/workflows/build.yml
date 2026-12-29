@@ -80,7 +80,7 @@ jobs:
         run: curl -fsSL -o files/qmk_firmware-0.35.2-source.tar.gz https://github.com/qmk/qmk_firmware/archive/refs/tags/0.35.2.tar.gz
       - run: cd files && sha256sum -- * > SHA256SUMS.txt
       - run: >-
-          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Editor GH60 $GITHUB_REF_NAME" --notes "Versión preliminar: ahora usa QMK, y la app lee y cambia las capas sin volver a grabar. Está probada con un teclado simulado, pero todavía no con uno real. Solo para GH60 rev. C." --generate-notes
+          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Editor GH60 $GITHUB_REF_NAME" --notes "Usa QMK, y la app lee y cambia las capas sin volver a grabar. La grabación, las letras y las flechas están probadas en una GH60 rev. C real con Linux. En Windows y con las macros solo se ha probado con un teclado simulado. Solo para GH60 rev. C." --generate-notes
 
   pages:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
